@@ -1,5 +1,5 @@
 """Paramètres généraux de l'entreprise cliente : profil (nom, coordonnées),
-devise d'affichage, logo — persistés dans la table clé-valeur ``parametres``
+devise d'affichage, logo, slogan — persistés dans la table clé-valeur ``parametres``
 existante (voir ``app.repositories.parameter_repository``), même mécanisme
 que la configuration des sauvegardes (``BackupService``), réutilisé tel quel
 plutôt que d'ajouter une nouvelle table.
@@ -39,6 +39,12 @@ _KEY_TELEPHONE = "entreprise.telephone"
 _KEY_EMAIL = "entreprise.email"
 _KEY_DEVISE = "entreprise.devise"
 _KEY_LOGO_PATH = "entreprise.logo_path"
+# Mission « Valorisation de l'identité visuelle » : phrase courte
+# d'accroche de l'entreprise cliente, affichée en complément de son logo
+# sur le tableau de bord (``DashboardPage``) — même mécanisme clé-valeur
+# que le reste de ce service, jamais confondue avec ``_KEY_RECU_PIED_DE_PAGE``
+# (formule de clôture des tickets de caisse, usage et contenu distincts).
+_KEY_SLOGAN = "entreprise.slogan"
 
 # Lot 16 — activation administrateur du module Location. Indépendant de la
 # licence/``FeatureGate`` (app.services.licensing.permission_map) : ce drapeau
@@ -79,6 +85,7 @@ _MAX_LENGTHS = {
     "telephone": 30,
     "email": 150,
     "recu_pied_de_page": 200,
+    "slogan": 150,
 }
 
 # Devises déjà prises en charge par le formatage monétaire (voir
@@ -194,6 +201,11 @@ class CompanySettingsConfig:
     # configurée, sinon la valeur exacte enregistrée (y compris vide, voir
     # ``_validate_receipt_footer``).
     recu_pied_de_page: str
+    # Mission « Valorisation de l'identité visuelle » : ``None`` si jamais
+    # configuré (distinct d'une chaîne vide, voir ``_clean_optional`` —
+    # même convention que ``adresse``/``telephone``/``email``, jamais celle
+    # de ``recu_pied_de_page``).
+    slogan: Optional[str]
 
 
 def _read_profile_from_db(settings: Settings) -> CompanySettingsConfig:
@@ -206,6 +218,7 @@ def _read_profile_from_db(settings: Settings) -> CompanySettingsConfig:
         devise = repo.get_value(_KEY_DEVISE)
         logo_raw = repo.get_value(_KEY_LOGO_PATH)
         recu_pied_de_page_raw = repo.get_value(_KEY_RECU_PIED_DE_PAGE)
+        slogan = repo.get_value(_KEY_SLOGAN)
     return CompanySettingsConfig(
         nom=nom, adresse=adresse, telephone=telephone, email=email,
         devise=devise or settings.default_currency,
@@ -213,6 +226,7 @@ def _read_profile_from_db(settings: Settings) -> CompanySettingsConfig:
         recu_pied_de_page=(
             DEFAULT_RECEIPT_FOOTER if recu_pied_de_page_raw is None else recu_pied_de_page_raw
         ),
+        slogan=slogan,
     )
 
 
@@ -266,6 +280,7 @@ class CompanySettingsService:
         telephone: Optional[str],
         email: Optional[str],
         devise: str,
+        slogan: Optional[str] = None,
     ) -> CompanySettingsConfig:
         self._permissions.require_permission("SETTINGS_UPDATE")
 
@@ -273,6 +288,7 @@ class CompanySettingsService:
         adresse = _clean_optional(adresse, "adresse")
         telephone = _clean_optional(telephone, "telephone")
         email = _validate_email(email)
+        slogan = _clean_optional(slogan, "slogan")
 
         devise = (devise or "").strip().upper()
         if devise not in SUPPORTED_CURRENCIES:
@@ -288,6 +304,7 @@ class CompanySettingsService:
             repo.set_value(_KEY_TELEPHONE, telephone)
             repo.set_value(_KEY_EMAIL, email)
             repo.set_value(_KEY_DEVISE, devise)
+            repo.set_value(_KEY_SLOGAN, slogan)
 
         self._audit("SETTINGS_UPDATE", ResultatAudit.SUCCES)
         logger.info("Paramètres de l'entreprise mis à jour.")

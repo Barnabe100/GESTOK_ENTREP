@@ -24,7 +24,7 @@ def _no_blocking_dialogs(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _build_page(stack) -> SettingsPage:
-    return SettingsPage(stack.parameters, stack.permissions, stack.account_recovery, stack.rentals)
+    return SettingsPage(stack.parameters, stack.permissions, stack.account_recovery, stack.rentals, stack.theme)
 
 
 def _make_test_image(path: Path, width: int = 20, height: int = 20) -> None:
@@ -36,7 +36,8 @@ def _make_test_image(path: Path, width: int = 20, height: int = 20) -> None:
 def test_form_prefilled_with_current_config(qtbot, login_as) -> None:
     stack, _ = login_as("Administrateur")
     stack.parameters.update_config(
-        nom="Ma Société", adresse="12 rue X", telephone="0102030405", email="a@b.com", devise="EUR"
+        nom="Ma Société", adresse="12 rue X", telephone="0102030405", email="a@b.com", devise="EUR",
+        slogan="La qualité à votre service",
     )
 
     page = _build_page(stack)
@@ -47,6 +48,7 @@ def test_form_prefilled_with_current_config(qtbot, login_as) -> None:
     assert page.telephone_edit.text() == "0102030405"
     assert page.email_edit.text() == "a@b.com"
     assert page.devise_combo.currentText() == "EUR"
+    assert page.slogan_edit.text() == "La qualité à votre service"
 
 
 def test_required_fields_are_marked_required(qtbot, login_as) -> None:
@@ -66,6 +68,7 @@ def test_optional_fields_are_not_marked_required(qtbot, login_as) -> None:
     assert_field_is_not_marked_required(page, page.adresse_edit)
     assert_field_is_not_marked_required(page, page.telephone_edit)
     assert_field_is_not_marked_required(page, page.email_edit)
+    assert_field_is_not_marked_required(page, page.slogan_edit)
 
 
 def test_page_shows_required_field_legend(qtbot, login_as) -> None:
@@ -95,6 +98,7 @@ def test_save_profile_persists_form_values(qtbot, login_as) -> None:
     page.telephone_edit.setText("0102030405")
     page.email_edit.setText("contact@societe.com")
     page.devise_combo.setCurrentText("USD")
+    page.slogan_edit.setText("Toujours plus proche de vous")
 
     result = page._save_profile()
 
@@ -102,6 +106,7 @@ def test_save_profile_persists_form_values(qtbot, login_as) -> None:
     config = stack.parameters.get_config()
     assert config.nom == "Nouvelle Société"
     assert config.devise == "USD"
+    assert config.slogan == "Toujours plus proche de vous"
 
 
 def test_save_profile_shows_warning_on_invalid_email(qtbot, login_as) -> None:
@@ -174,6 +179,7 @@ def test_non_admin_role_sees_disabled_form(qtbot, login_as) -> None:
     assert page.save_profile_button.isEnabled() is False
     assert page.choose_logo_button.isEnabled() is False
     assert page.receipt_footer_edit.isEnabled() is False
+    assert page.slogan_edit.isEnabled() is False
     assert page.save_receipt_footer_button.isEnabled() is False
 
 
@@ -529,7 +535,7 @@ def test_settings_page_content_is_wrapped_in_scroll_area(qtbot, login_as) -> Non
     assert scroll_areas[0].widgetResizable() is True
 
 
-def test_settings_page_all_five_groups_reachable_through_scroll_area(qtbot, login_as) -> None:
+def test_settings_page_all_six_groups_reachable_through_scroll_area(qtbot, login_as) -> None:
     from PySide6.QtWidgets import QGroupBox, QScrollArea
 
     stack, _ = login_as("Administrateur")
@@ -545,6 +551,7 @@ def test_settings_page_all_five_groups_reachable_through_scroll_area(qtbot, logi
         "Informations de l'entreprise",
         "Logo de l'entreprise cliente",
         "Pied de reçu",
+        "Personnalisation des couleurs",
         "Modules optionnels",
         "Sécurité — récupération administrateur",
     }
@@ -563,8 +570,145 @@ def test_settings_page_widgets_still_directly_accessible_after_scroll_wrap(qtbot
         page.nom_edit, page.adresse_edit, page.telephone_edit, page.email_edit, page.devise_combo,
         page.save_profile_button, page.logo_preview_label, page.choose_logo_button, page.clear_logo_button,
         page.receipt_footer_edit, page.save_receipt_footer_button,
+        page.save_theme_button, page.reset_theme_button, page.theme_preview_menu, page.theme_preview_button,
         page.locations_module_checkbox, page.multi_price_checkbox, page.save_modules_button,
         page.generate_recovery_code_button,
     ):
         assert widget is not None
         assert widget.window() is page.window()
+
+
+# -- personnalisation des couleurs (mission « Valorisation de l'identité
+# visuelle », Priorité 2) --------------------------------------------------------------
+
+
+def test_theme_form_prefilled_with_default_theme_when_unconfigured(qtbot, login_as) -> None:
+    from app.resources import DEFAULT_THEME
+
+    stack, _ = login_as("Administrateur")
+
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    for field_name in ("primary", "secondary", "menu_background", "menu_text", "menu_selected"):
+        _, hex_edit = page._theme_fields[field_name]
+        assert hex_edit.text() == getattr(DEFAULT_THEME, field_name)
+
+
+def test_theme_form_prefilled_with_saved_customization(qtbot, login_as) -> None:
+    stack, _ = login_as("Administrateur")
+    stack.theme.update_theme(
+        primary="#16A34A", secondary="#7C2D12", menu_background="#0F172A",
+        menu_text="#E2E8F0", menu_selected="#F59E0B",
+    )
+
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    assert page._theme_fields["primary"][1].text() == "#16A34A"
+    assert page._theme_fields["menu_selected"][1].text() == "#F59E0B"
+
+
+def test_save_theme_persists_the_five_colors(qtbot, login_as) -> None:
+    stack, _ = login_as("Administrateur")
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    page._theme_fields["primary"][1].setText("#16A34A")
+    page._theme_fields["secondary"][1].setText("#7C2D12")
+    page._theme_fields["menu_background"][1].setText("#0F172A")
+    page._theme_fields["menu_text"][1].setText("#E2E8F0")
+    page._theme_fields["menu_selected"][1].setText("#F59E0B")
+
+    result = page._save_theme()
+
+    assert result is True
+    theme = stack.theme.get_theme()
+    assert theme.primary == "#16A34A"
+    assert theme.menu_selected == "#F59E0B"
+
+
+def test_save_theme_shows_warning_on_invalid_hex(qtbot, login_as) -> None:
+    stack, _ = login_as("Administrateur")
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    # Un champ vidé retombe sur la couleur par défaut (voir _theme_field_hex)
+    # plutôt que de lever — on force donc une valeur invalide directement
+    # via le service pour vérifier la gestion d'erreur de _save_theme.
+    page._theme_fields["primary"][1].setText("#16A34A")
+    monkeypatch_target = stack.theme.update_theme
+
+    def _raise(*args, **kwargs):
+        from app.utils.exceptions import ValidationError
+
+        raise ValidationError("couleur invalide")
+
+    stack.theme.update_theme = _raise
+    try:
+        result = page._save_theme()
+    finally:
+        stack.theme.update_theme = monkeypatch_target
+
+    assert result is False
+
+
+def test_reset_theme_restores_default_colors(qtbot, login_as, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.resources import DEFAULT_THEME
+
+    stack, _ = login_as("Administrateur")
+    stack.theme.update_theme(
+        primary="#16A34A", secondary="#7C2D12", menu_background="#0F172A",
+        menu_text="#E2E8F0", menu_selected="#F59E0B",
+    )
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+    monkeypatch.setattr("app.views.pages.settings_page.confirm_action", lambda *a, **k: True)
+
+    result = page._reset_theme()
+
+    assert result is True
+    assert stack.theme.get_theme() == DEFAULT_THEME
+    assert page._theme_fields["primary"][1].text() == DEFAULT_THEME.primary
+
+
+def test_reset_theme_cancelled_keeps_the_existing_customization(qtbot, login_as, monkeypatch: pytest.MonkeyPatch) -> None:
+    stack, _ = login_as("Administrateur")
+    stack.theme.update_theme(
+        primary="#16A34A", secondary="#7C2D12", menu_background="#0F172A",
+        menu_text="#E2E8F0", menu_selected="#F59E0B",
+    )
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+    monkeypatch.setattr("app.views.pages.settings_page.confirm_action", lambda *a, **k: False)
+
+    result = page._reset_theme()
+
+    assert result is False
+    assert stack.theme.get_theme().primary == "#16A34A"
+
+
+def test_theme_preview_updates_live_when_hex_is_edited(qtbot, login_as) -> None:
+    """§ du mandat, « aperçu » : jamais besoin d'enregistrer pour voir
+    l'effet d'un choix de couleur."""
+    stack, _ = login_as("Administrateur")
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    page._theme_fields["primary"][1].setText("#16A34A")
+
+    assert "#16A34A" in page.theme_preview_button.styleSheet()
+
+
+def test_theme_controls_disabled_for_non_admin_role(qtbot, login_as) -> None:
+    stack, _ = login_as("Consultation")
+
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    assert page.save_theme_button.isEnabled() is False
+    assert page.reset_theme_button.isEnabled() is False
+    for field_name in page._theme_fields:
+        swatch, hex_edit = page._theme_fields[field_name]
+        assert swatch.isEnabled() is False
+        assert hex_edit.isEnabled() is False

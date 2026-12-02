@@ -13,7 +13,20 @@
    "variant" est SECONDAIRE par défaut (gris/blanc, bordure) — jamais bleu
    par défaut. Seuls les boutons explicitement tagués
    setProperty("variant", "primary"/"success"/"danger"/"warning") changent
-   de couleur, pour que la couleur reflète toujours la fonction du bouton. */
+   de couleur, pour que la couleur reflète toujours la fonction du bouton.
+
+   Mission « Valorisation de l'identité visuelle », Priorité 2 : les jetons
+   @COLOR_PRIMARY@, @COLOR_PRIMARY_TEXT@, @COLOR_PRIMARY_HOVER@,
+   @COLOR_PRIMARY_PRESSED@, @COLOR_PRIMARY_DISABLED_BG@,
+   @COLOR_PRIMARY_DISABLED_TEXT@, @COLOR_PRIMARY_TINT@, @COLOR_MENU_BG@,
+   @COLOR_MENU_BG_SCROLLBAR@, @COLOR_MENU_TEXT@, @COLOR_MENU_SELECTED_BG@,
+   @COLOR_MENU_SELECTED_TEXT@, @COLOR_MENU_HOVER_BG@ et
+   @COLOR_MENU_HOVER_TEXT@ sont substitués par app.resources.load_stylesheet()
+   (voir app.resources.AppTheme/_theme_tokens) — jamais à la main ailleurs
+   dans ce fichier. Les couleurs fonctionnelles (succès/erreur/avertissement/
+   information, ci-dessus) et les accents décoratifs des cartes KPI restent
+   TOUJOURS des valeurs fixes, jamais personnalisables : seuls les éléments
+   listés par ces jetons changent avec le thème actif. */
 
 * {
     font-family: "Segoe UI", "Inter", sans-serif;
@@ -36,14 +49,14 @@ QToolTip {
 /* ============================= Navigation latérale ===================== */
 
 QListWidget#navigationList {
-    background-color: #172B4D;
+    background-color: @COLOR_MENU_BG@;
     border: none;
     padding: 12px 0;
     outline: 0;
 }
 
 QListWidget#navigationList::item {
-    color: #CBD5E1;
+    color: @COLOR_MENU_TEXT@;
     padding: 11px 22px;
     border: none;
     margin: 1px 8px;
@@ -51,14 +64,14 @@ QListWidget#navigationList::item {
 }
 
 QListWidget#navigationList::item:selected {
-    background-color: #2563EB;
-    color: #FFFFFF;
+    background-color: @COLOR_MENU_SELECTED_BG@;
+    color: @COLOR_MENU_SELECTED_TEXT@;
     font-weight: 600;
 }
 
 QListWidget#navigationList::item:hover:!selected {
-    background-color: #1E3A5F;
-    color: #F1F5F9;
+    background-color: @COLOR_MENU_HOVER_BG@;
+    color: @COLOR_MENU_HOVER_TEXT@;
 }
 
 QListWidget#navigationList QScrollBar:vertical {
@@ -68,7 +81,7 @@ QListWidget#navigationList QScrollBar:vertical {
 }
 
 QListWidget#navigationList QScrollBar::handle:vertical {
-    background: #3B5578;
+    background: @COLOR_MENU_BG_SCROLLBAR@;
     border-radius: 4px;
     min-height: 24px;
 }
@@ -146,18 +159,18 @@ QPushButton:disabled {
 
 QPushButton:focus {
     outline: none;
-    border-color: #2563EB;
+    border-color: @COLOR_PRIMARY@;
 }
 
 QPushButton[variant="primary"] {
-    background-color: #2563EB;
-    color: #FFFFFF;
-    border: 1px solid #2563EB;
+    background-color: @COLOR_PRIMARY@;
+    color: @COLOR_PRIMARY_TEXT@;
+    border: 1px solid @COLOR_PRIMARY@;
     font-weight: 600;
 }
-QPushButton[variant="primary"]:hover { background-color: #1D4ED8; border-color: #1D4ED8; }
-QPushButton[variant="primary"]:pressed { background-color: #1E40AF; border-color: #1E40AF; }
-QPushButton[variant="primary"]:disabled { background-color: #93C5FD; border-color: #93C5FD; color: #EFF6FF; }
+QPushButton[variant="primary"]:hover { background-color: @COLOR_PRIMARY_HOVER@; border-color: @COLOR_PRIMARY_HOVER@; }
+QPushButton[variant="primary"]:pressed { background-color: @COLOR_PRIMARY_PRESSED@; border-color: @COLOR_PRIMARY_PRESSED@; }
+QPushButton[variant="primary"]:disabled { background-color: @COLOR_PRIMARY_DISABLED_BG@; border-color: @COLOR_PRIMARY_DISABLED_BG@; color: @COLOR_PRIMARY_DISABLED_TEXT@; }
 
 QPushButton[variant="success"] {
     background-color: #16A34A;
@@ -249,8 +262,8 @@ QLineEdit, QDateEdit, QDateTimeEdit, QTimeEdit, QSpinBox, QDoubleSpinBox, QCombo
     border: 1px solid #CBD5E1;
     border-radius: 6px;
     padding: 6px 10px;
-    selection-background-color: #2563EB;
-    selection-color: #FFFFFF;
+    selection-background-color: @COLOR_PRIMARY@;
+    selection-color: @COLOR_PRIMARY_TEXT@;
 }
 
 QLineEdit:hover, QDateEdit:hover, QDateTimeEdit:hover, QTimeEdit:hover, QSpinBox:hover,
@@ -260,7 +273,7 @@ QDoubleSpinBox:hover, QComboBox:hover, QTextEdit:hover, QPlainTextEdit:hover {
 
 QLineEdit:focus, QDateEdit:focus, QDateTimeEdit:focus, QTimeEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus,
 QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus {
-    border: 1px solid #2563EB;
+    border: 1px solid @COLOR_PRIMARY@;
 }
 
 QLineEdit:disabled, QDateEdit:disabled, QDateTimeEdit:disabled, QTimeEdit:disabled, QSpinBox:disabled,
@@ -281,7 +294,7 @@ QLineEdit[valid="false"] {
 
 QLineEdit#quantityCellEditor {
     padding: 2px 6px;
-    border: 1px solid #2563EB;
+    border: 1px solid @COLOR_PRIMARY@;
     border-radius: 4px;
 }
 
@@ -294,8 +307,8 @@ QComboBox {
 }
 
 QComboBox:on {
-    border: 1px solid #2563EB;
-    background-color: #EFF6FF;
+    border: 1px solid @COLOR_PRIMARY@;
+    background-color: @COLOR_PRIMARY_TINT@;
 }
 
 QComboBox::drop-down {
@@ -331,8 +344,8 @@ QComboBox QAbstractItemView {
     background-color: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 6px;
-    selection-background-color: #2563EB;
-    selection-color: #FFFFFF;
+    selection-background-color: @COLOR_PRIMARY@;
+    selection-color: @COLOR_PRIMARY_TEXT@;
     padding: 4px;
     outline: 0;
 }
@@ -344,7 +357,7 @@ QComboBox QAbstractItemView::item {
 }
 
 QComboBox QAbstractItemView::item:hover {
-    background-color: #EFF6FF;
+    background-color: @COLOR_PRIMARY_TINT@;
     color: #1E293B;
 }
 
@@ -396,12 +409,12 @@ QCalendarWidget QToolButton {
 }
 
 QCalendarWidget QToolButton:hover {
-    background-color: #EFF6FF;
+    background-color: @COLOR_PRIMARY_TINT@;
 }
 
 QCalendarWidget QAbstractItemView:enabled {
-    selection-background-color: #2563EB;
-    selection-color: #FFFFFF;
+    selection-background-color: @COLOR_PRIMARY@;
+    selection-color: @COLOR_PRIMARY_TEXT@;
     color: #1E293B;
 }
 
@@ -437,8 +450,8 @@ QCheckBox::indicator:hover, QRadioButton::indicator:hover {
 }
 
 QCheckBox::indicator:checked, QRadioButton::indicator:checked {
-    background-color: #2563EB;
-    border: 1.5px solid #2563EB;
+    background-color: @COLOR_PRIMARY@;
+    border: 1.5px solid @COLOR_PRIMARY@;
 }
 
 /* Coche réelle (SVG, jamais un caractère Unicode dépendant d'une police
@@ -454,8 +467,8 @@ QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
 }
 
 QCheckBox::indicator:checked:disabled, QRadioButton::indicator:checked:disabled {
-    background-color: #93C5FD;
-    border-color: #93C5FD;
+    background-color: @COLOR_PRIMARY_DISABLED_BG@;
+    border-color: @COLOR_PRIMARY_DISABLED_BG@;
 }
 
 /* ============================= Cartes / groupes ============================ */
@@ -498,7 +511,7 @@ QFrame#kpiCard, QFrame#card {
     border-radius: 10px;
 }
 
-QFrame#kpiCard[accent="blue"]   { border-left: 4px solid #2563EB; }
+QFrame#kpiCard[accent="blue"]   { border-left: 4px solid @COLOR_PRIMARY@; }
 QFrame#kpiCard[accent="indigo"] { border-left: 4px solid #4F46E5; }
 QFrame#kpiCard[accent="orange"] { border-left: 4px solid #D97706; }
 QFrame#kpiCard[accent="red"]    { border-left: 4px solid #DC2626; }

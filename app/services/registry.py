@@ -40,6 +40,7 @@ from app.services.reports.report_service import ReportService
 from app.services.roles.role_service import RoleService
 from app.services.sales.sale_service import SaleService
 from app.services.settings.company_settings_service import CompanySettingsService
+from app.services.settings.theme_settings_service import ThemeSettingsService
 from app.services.stock.movement_service import MovementService
 from app.services.suppliers.supplier_service import SupplierService
 from app.services.system.data_reset_service import DataResetService
@@ -77,6 +78,7 @@ class ServiceRegistry:
     activation: ActivationService
     dashboard: DashboardService
     parameters: CompanySettingsService
+    theme: ThemeSettingsService
     documents: ReceiptService
     audit: AuditService
     roles: RoleService
@@ -140,6 +142,7 @@ def build_service_registry(
         activation=activation_service,
         dashboard=DashboardService(permission_service, report_service, sale_service, rental_service, settings),
         parameters=CompanySettingsService(permission_service, settings),
+        theme=ThemeSettingsService(permission_service, settings),
         documents=ReceiptService(permission_service, settings),
         audit=AuditService(permission_service, settings),
         roles=RoleService(permission_service, settings),

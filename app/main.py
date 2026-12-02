@@ -18,6 +18,7 @@ from app.db.seed import seed_initial_admin, seed_reference_data
 from app.db.session import session_scope
 from app.db.unite_article_seed import sync_unites_article_reference_data
 from app.resources import load_stylesheet
+from app.services.settings.theme_settings_service import get_effective_theme
 from app.services.registry import ServiceRegistry, build_service_registry
 from app.utils.error_handler import install_global_exception_handler
 from app.utils.exceptions import AppError
@@ -284,8 +285,23 @@ def main() -> int:
             _show_fatal_startup_error(unresolved_failure)
             return 1
 
+    # Mission « Valorisation de l'identité visuelle », Priorité 2 :
+    # ``get_effective_theme`` (fonction autonome, sans permission — même
+    # convention que ``get_effective_currency``) est appelée ici directement,
+    # avant la construction de ``services`` ci-dessous (le thème doit déjà
+    # être appliqué avant tout affichage) — jamais besoin de la pile de
+    # services complète pour une simple lecture. Toute erreur inattendue
+    # (ex. base momentanément indisponible juste après un ``bootstrap()``
+    # pourtant réussi) replie silencieusement sur le thème par défaut —
+    # jamais une personnalisation de couleur ne doit empêcher le démarrage.
     try:
-        app.setStyleSheet(load_stylesheet())
+        theme = get_effective_theme(get_settings())
+    except Exception:  # noqa: BLE001 - frontière explicite, voir le commentaire ci-dessus.
+        get_logger("bootstrap").warning("Thème de couleurs illisible, thème par défaut utilisé.", exc_info=True)
+        theme = None
+
+    try:
+        app.setStyleSheet(load_stylesheet(theme))
     except OSError:
         get_logger("bootstrap").warning("Feuille de style introuvable, style par défaut utilisé.")
 

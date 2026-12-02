@@ -69,6 +69,7 @@ def test_get_config_before_any_save_has_no_nom_and_default_currency(login_as) ->
     assert config.nom is None
     assert config.devise == DEFAULT_CURRENCY
     assert config.logo_path is None
+    assert config.slogan is None
 
 
 # -- persistance -----------------------------------------------------------------------
@@ -103,6 +104,55 @@ def test_update_config_clears_optional_fields_with_empty_string(login_as) -> Non
     assert updated.adresse is None
     assert updated.telephone is None
     assert updated.email is None
+
+
+# -- slogan (mission « Valorisation de l'identité visuelle ») ------------------------
+
+
+def test_update_config_persists_slogan(login_as) -> None:
+    stack, _ = login_as("Administrateur")
+
+    updated = stack.parameters.update_config(
+        nom="Société", adresse=None, telephone=None, email=None, devise="XOF",
+        slogan="La qualité à votre service",
+    )
+
+    assert updated.slogan == "La qualité à votre service"
+    assert stack.parameters.get_config().slogan == "La qualité à votre service"
+
+
+def test_update_config_without_explicit_slogan_defaults_to_none(login_as) -> None:
+    """Paramètre optionnel (``slogan: Optional[str] = None``) : tout appel
+    existant qui ne le fournit pas (voir les tests ci-dessus) continue de
+    fonctionner à l'identique — jamais une régression pour un appelant non
+    mis à jour."""
+    stack, _ = login_as("Administrateur")
+
+    updated = stack.parameters.update_config(nom="Société", adresse=None, telephone=None, email=None, devise="XOF")
+
+    assert updated.slogan is None
+
+
+def test_update_config_clears_slogan_with_empty_string(login_as) -> None:
+    stack, _ = login_as("Administrateur")
+    stack.parameters.update_config(
+        nom="Société", adresse=None, telephone=None, email=None, devise="XOF", slogan="Accroche initiale",
+    )
+
+    updated = stack.parameters.update_config(
+        nom="Société", adresse=None, telephone=None, email=None, devise="XOF", slogan="",
+    )
+
+    assert updated.slogan is None
+
+
+def test_update_config_rejects_slogan_too_long(login_as) -> None:
+    stack, _ = login_as("Administrateur")
+
+    with pytest.raises(ValidationError):
+        stack.parameters.update_config(
+            nom="Société", adresse=None, telephone=None, email=None, devise="XOF", slogan="x" * 151,
+        )
 
 
 # -- validations -------------------------------------------------------------------------

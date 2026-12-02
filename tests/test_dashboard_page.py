@@ -8,8 +8,10 @@ période (plus de saisie texte, donc plus de QMessageBox d'avertissement
 sur une période invalide — ce cas n'existe plus)."""
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from PySide6.QtCore import QDate
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QDateEdit, QScrollArea, QToolTip
 
 from app.services.entries.entry_service import EntreeLigneInput
@@ -22,6 +24,12 @@ from app.views.pages.dashboard_page import DashboardPage
 
 def _build_page(stack, on_navigate=None) -> DashboardPage:
     return DashboardPage(stack.dashboard, stack.permissions, on_navigate=on_navigate)
+
+
+def _make_test_logo(path: Path, width: int = 40, height: int = 20) -> None:
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    image.fill(0xFFFFFFFF)
+    assert image.save(str(path))
 
 
 def _setup_catalog(stack):
@@ -964,3 +972,92 @@ def test_rental_kpis_not_offered_to_role_without_location_view(qtbot, login_as) 
     available_ids = {kpi.id for kpi in page._available_kpi_definitions()}
     assert "rental_count" not in available_ids
     assert page.kpi_rental_count_label.text() == "—"
+
+
+# -- mission « Valorisation de l'identité visuelle » ---------------------------------
+#
+# Réutilise exclusivement ``CompanySettingsService`` (``stack.parameters``,
+# même mécanisme que tests/test_settings_page.py) — jamais un second
+# paramètre ni une seconde voie de configuration du logo/slogan.
+
+
+def test_branding_header_hidden_when_neither_logo_nor_slogan_is_configured(qtbot, login_as) -> None:
+    """§ « Prévoir un affichage propre lorsqu'aucun logo ou slogan n'est
+    renseigné » : jamais un bandeau vide au-dessus des indicateurs."""
+    stack, _ = login_as("Administrateur")
+
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    assert page._branding_header.isHidden() is True
+    assert page.branding_logo_label.isHidden() is True
+    assert page.branding_slogan_label.isHidden() is True
+
+
+def test_branding_header_shows_configured_slogan(qtbot, login_as) -> None:
+    stack, _ = login_as("Administrateur")
+    stack.parameters.update_config(
+        nom="Société", adresse=None, telephone=None, email=None, devise="XOF",
+        slogan="La qualité à votre service",
+    )
+
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    assert page._branding_header.isHidden() is False
+    assert page.branding_slogan_label.isHidden() is False
+    assert page.branding_slogan_label.text() == "La qualité à votre service"
+    assert page.branding_logo_label.isHidden() is True
+
+
+def test_branding_header_shows_configured_logo_without_deformation(qtbot, login_as, tmp_path) -> None:
+    stack, _ = login_as("Administrateur")
+    logo_path = tmp_path / "logo.png"
+    _make_test_logo(logo_path)
+    stack.parameters.set_logo(logo_path)
+
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+
+    assert page._branding_header.isHidden() is False
+    assert page.branding_logo_label.isHidden() is False
+    pixmap = page.branding_logo_label.pixmap()
+    assert pixmap is not None and not pixmap.isNull()
+    # Jamais déformé : le ratio largeur/hauteur de l'image d'origine (2:1,
+    # voir _make_test_logo) doit rester respecté après mise à l'échelle.
+    assert pixmap.height() == 56  # _BRANDING_LOGO_MAX_HEIGHT
+    assert pixmap.width() == 2 * pixmap.height()
+
+
+def test_branding_header_updates_after_refresh_when_slogan_is_added(qtbot, login_as) -> None:
+    """§ « Actualiser l'affichage lorsque le logo ou le slogan est modifié
+    dans les paramètres » — même mécanisme que la devise (voir
+    ``refresh()``), jamais un second canal de notification."""
+    stack, _ = login_as("Administrateur")
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+    assert page._branding_header.isHidden() is True
+
+    stack.parameters.update_config(
+        nom="Société", adresse=None, telephone=None, email=None, devise="XOF", slogan="Nouvelle accroche",
+    )
+    page.refresh()
+
+    assert page._branding_header.isHidden() is False
+    assert page.branding_slogan_label.text() == "Nouvelle accroche"
+
+
+def test_branding_header_updates_after_refresh_when_slogan_is_removed(qtbot, login_as) -> None:
+    stack, _ = login_as("Administrateur")
+    stack.parameters.update_config(
+        nom="Société", adresse=None, telephone=None, email=None, devise="XOF", slogan="Accroche initiale",
+    )
+    page = _build_page(stack)
+    qtbot.addWidget(page)
+    assert page._branding_header.isHidden() is False
+
+    stack.parameters.update_config(nom="Société", adresse=None, telephone=None, email=None, devise="XOF", slogan="")
+    page.refresh()
+
+    assert page._branding_header.isHidden() is True
+    assert page.branding_slogan_label.isHidden() is True

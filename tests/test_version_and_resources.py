@@ -68,6 +68,90 @@ def test_load_stylesheet_returns_non_empty_text() -> None:
     assert content.strip() != ""
 
 
+# -- personnalisation des couleurs (mission « Valorisation de l'identité
+# visuelle », Priorité 2) --------------------------------------------------------------
+
+
+def test_load_stylesheet_with_default_theme_leaves_no_token_unsubstituted() -> None:
+    from app.resources import AppTheme
+
+    content = load_stylesheet(AppTheme())
+
+    assert "@COLOR_" not in content
+    assert "@ICONS_DIR@" not in content
+
+
+def test_load_stylesheet_reproduces_the_former_hardcoded_colors_by_default() -> None:
+    """Une installation qui ne personnalise jamais rien doit obtenir un
+    rendu strictement identique à l'ancienne feuille de style codée en dur
+    — la couleur principale par défaut (#2563EB) doit donc toujours
+    apparaître sur le bouton primaire, exactement comme avant cette
+    mission."""
+    content = load_stylesheet()
+
+    assert 'QPushButton[variant="primary"] {\n    background-color: #2563EB;' in content
+
+
+def test_load_stylesheet_applies_a_custom_primary_color() -> None:
+    """Le commentaire d'en-tête de app.qss, documentation statique de la
+    palette PAR DÉFAUT, n'est jamais un jeton substitué — seule la règle
+    fonctionnelle du bouton primaire doit refléter la couleur choisie."""
+    from app.resources import AppTheme
+
+    content = load_stylesheet(AppTheme(primary="#16A34A"))
+
+    assert 'QPushButton[variant="primary"] {\n    background-color: #16A34A;' in content
+    assert 'QPushButton[variant="primary"] {\n    background-color: #2563EB;' not in content
+
+
+def test_load_stylesheet_applies_custom_menu_colors_independently_of_primary() -> None:
+    """§ du mandat : les 5 couleurs sont indépendantes — changer la couleur
+    principale ne doit jamais affecter les menus, et inversement."""
+    from app.resources import AppTheme
+
+    content = load_stylesheet(
+        AppTheme(
+            primary="#2563EB",  # inchangée.
+            secondary="#7C2D12", menu_background="#0F172A", menu_text="#E2E8F0", menu_selected="#F59E0B",
+        )
+    )
+
+    assert "background-color: #0F172A;" in content  # fond des menus.
+    assert "#F59E0B" in content  # élément sélectionné.
+    assert "#7C2D12" in content  # survol.
+    # La couleur principale par défaut reste bien présente ailleurs (boutons).
+    assert 'QPushButton[variant="primary"] {\n    background-color: #2563EB;' in content
+
+
+def test_load_stylesheet_never_touches_functional_status_colors() -> None:
+    """§ du mandat : les couleurs de statut (succès/erreur/avertissement)
+    restent toujours fixes, quel que soit le thème personnalisé."""
+    from app.resources import AppTheme
+
+    content = load_stylesheet(
+        AppTheme(
+            primary="#000000", secondary="#000000", menu_background="#000000",
+            menu_text="#000000", menu_selected="#000000",
+        )
+    )
+
+    assert 'QLabel[status="success"] { color: #16A34A; font-weight: 600; }' in content
+    assert 'QLabel[status="danger"]  { color: #DC2626; font-weight: 600; }' in content
+    assert 'QLabel[status="warning"] { color: #D97706; font-weight: 600; }' in content
+
+
+def test_contrasting_text_color_picks_white_on_a_dark_color() -> None:
+    from app.resources import contrasting_text_color
+
+    assert contrasting_text_color("#172B4D") == "#FFFFFF"
+
+
+def test_contrasting_text_color_picks_dark_text_on_a_light_color() -> None:
+    from app.resources import contrasting_text_color
+
+    assert contrasting_text_color("#FDE68A") == "#1E293B"
+
+
 # -- identité visuelle officielle (lot Identité visuelle) -----------------------------
 
 

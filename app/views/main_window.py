@@ -443,7 +443,7 @@ class MainWindow(QMainWindow):
         if module_name == "Paramètres":
             return SettingsPage(
                 self._services.parameters, self._permissions, self._services.account_recovery,
-                self._services.rentals,
+                self._services.rentals, self._services.theme,
             )
         if module_name == "Base de données":
             return DatabaseAdminPage(self._services.database_admin, self._permissions)

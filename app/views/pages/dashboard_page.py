@@ -33,7 +33,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtCharts import (
     QBarCategoryAxis, QBarSeries, QBarSet, QChart, QChartView, QPieSeries, QPieSlice, QValueAxis,
 )
-from PySide6.QtGui import QCursor, QPainter
+from PySide6.QtGui import QCursor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QDateEdit,
     QDialog,
@@ -55,7 +55,7 @@ from app.models.enums import TypeMouvement
 from app.services.auth.permission_service import PermissionService
 from app.services.dashboard.dashboard_preferences import load_selected_kpis, save_selected_kpis
 from app.services.dashboard.dashboard_service import DashboardOverview, DashboardService, default_period
-from app.services.settings.company_settings_service import get_effective_currency
+from app.services.settings.company_settings_service import get_company_profile, get_effective_currency
 from app.utils.exceptions import AppError
 from app.utils.money import format_money
 from app.utils.quantity import format_quantity
@@ -80,6 +80,13 @@ from app.views.design_system import (
 # une absence de permission n'est jamais présentée comme une absence de
 # données.
 _PERMISSION_MISSING_MESSAGE = "Vous n'avez pas la permission de consulter cette information."
+
+# Mission « Valorisation de l'identité visuelle » : hauteur maximale du
+# logo dans l'en-tête du tableau de bord — modeste par rapport à l'aperçu
+# de la page Paramètres (``_LOGO_PREVIEW_SIZE`` = 160, une vignette de
+# consultation dédiée) : ici, le logo ne doit jamais dominer visuellement
+# les indicateurs qui restent l'objet principal de cette page.
+_BRANDING_LOGO_MAX_HEIGHT = 56
 
 # Permissions requises pour chaque accès rapide (§12) — jamais affiché si
 # l'utilisateur courant ne les a pas, indépendamment de DASHBOARD_VIEW.
@@ -258,6 +265,8 @@ class DashboardPage(QWidget):
         layout.setContentsMargins(20, 16, 20, 20)
         layout.setSpacing(18)
 
+        self._branding_header = self._build_branding_header()
+        layout.addWidget(self._branding_header)
         layout.addWidget(self._build_period_card())
         self._kpi_flow = self._build_kpi_grid()
         layout.addLayout(self._kpi_flow)
@@ -283,6 +292,70 @@ class DashboardPage(QWidget):
         self.refresh()
 
     # -- construction ---------------------------------------------------------------
+
+    def _build_branding_header(self) -> QFrame:
+        """Identité visuelle de l'entreprise cliente (logo + slogan) en
+        tête du tableau de bord (mission « Valorisation de l'identité
+        visuelle ») — réutilise tel quel le logo déjà géré par la page
+        Paramètres (``CompanySettingsService``/``get_company_profile``),
+        jamais un second mécanisme de gestion. Masquée entièrement
+        (``setVisible(False)``) si ni logo ni slogan ne sont renseignés,
+        pour ne jamais laisser un bandeau vide au-dessus des indicateurs —
+        voir :meth:`_apply_branding`, appelée à la construction et à
+        chaque :meth:`refresh`."""
+        card = _card_frame(self)
+        row = QHBoxLayout(card)
+        row.setContentsMargins(16, 10, 16, 10)
+        row.setSpacing(14)
+
+        self.branding_logo_label = QLabel(card)
+        self.branding_logo_label.setFixedHeight(_BRANDING_LOGO_MAX_HEIGHT)
+        self.branding_logo_label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        row.addWidget(self.branding_logo_label)
+
+        self.branding_slogan_label = QLabel(card)
+        self.branding_slogan_label.setProperty("role", "secondary")
+        self.branding_slogan_label.setStyleSheet("font-style: italic;")
+        self.branding_slogan_label.setWordWrap(True)
+        row.addWidget(self.branding_slogan_label, stretch=1)
+
+        # Jamais appelé ici : ``self._branding_header`` (utilisé par
+        # _apply_branding) n'est affecté par l'appelant qu'après le retour
+        # de cette méthode — voir __init__, où refresh() (qui appelle
+        # _apply_branding) s'exécute de toute façon avant le premier
+        # affichage réel de la page.
+        return card
+
+    def _apply_branding(self) -> None:
+        """Relit le profil entreprise (logo/slogan) — fonction autonome,
+        sans permission requise (voir ``get_company_profile``), donc
+        jamais de ``AppError`` à intercepter ici, contrairement au reste
+        de :meth:`refresh`. Rappelée à chaque rafraîchissement (même
+        principe que la devise, voir :meth:`refresh`) : un changement de
+        logo ou de slogan effectué dans Paramètres pendant que le tableau
+        de bord est déjà ouvert se reflète dès le prochain « Actualiser »
+        ou dès que l'utilisateur revient sur cette page (voir
+        ``MainWindow._on_navigation_changed``, qui appelle déjà
+        ``refresh()`` à chaque navigation)."""
+        profile = get_company_profile()
+
+        has_logo = False
+        if profile.logo_path is not None and profile.logo_path.exists():
+            pixmap = QPixmap(str(profile.logo_path))
+            if not pixmap.isNull():
+                self.branding_logo_label.setPixmap(
+                    pixmap.scaledToHeight(_BRANDING_LOGO_MAX_HEIGHT, Qt.TransformationMode.SmoothTransformation)
+                )
+                has_logo = True
+        if not has_logo:
+            self.branding_logo_label.setPixmap(QPixmap())
+        self.branding_logo_label.setVisible(has_logo)
+
+        slogan = (profile.slogan or "").strip()
+        self.branding_slogan_label.setText(slogan)
+        self.branding_slogan_label.setVisible(bool(slogan))
+
+        self._branding_header.setVisible(has_logo or bool(slogan))
 
     def _build_period_card(self) -> QFrame:
         """Zone de sélection de période (§4.2) : regroupée dans une carte
@@ -615,6 +688,9 @@ class DashboardPage(QWidget):
         # devise dans Paramètres pendant que le Dashboard est déjà ouvert se
         # reflète dès le prochain « Actualiser », sans avoir à rouvrir la page.
         self._currency_code = get_effective_currency()
+        # Même principe pour le logo/slogan (voir _apply_branding) — mission
+        # « Valorisation de l'identité visuelle ».
+        self._apply_branding()
         # Recalculé à chaque rafraîchissement, jamais une date du jour figée
         # (§ lot dates) : reste exact si la page reste ouverte plusieurs jours.
         self._refresh_date_bounds()
